@@ -9,3 +9,6 @@
 ## v0.6.0 — 2022-02-11
 - prepare braille: add OpenSCAD export and Tinkercad build sheet implementation notes in DEVLOG
 
+## v0.8.0 — 2022-06-25
+- outline braille: teach encoder digits and the number sign implementation notes in DEVLOG
+
