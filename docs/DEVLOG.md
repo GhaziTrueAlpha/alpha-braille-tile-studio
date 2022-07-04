@@ -12,3 +12,6 @@
 ## v0.8.0 — 2022-06-25
 - outline braille: teach encoder digits and the number sign implementation notes in DEVLOG
 
+## v0.9.0 — 2022-07-04
+- clarify braille: teach encoder digits and the number sign implementation notes in DEVLOG
+
