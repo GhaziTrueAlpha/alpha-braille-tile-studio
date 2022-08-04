@@ -8,6 +8,8 @@ LETTERS = {
     "s": "234", "t": "2345", "u": "136", "v": "1236", "w": "2456", "x": "1346",
     "y": "13456", "z": "1356",
 }
+DIGITS = {"1": "a", "2": "b", "3": "c", "4": "d", "5": "e", "6": "f", "7": "g", "8": "h", "9": "i", "0": "j"}
+NUMBER_SIGN = "3456"
 
 
 @dataclass(frozen=True)
@@ -35,16 +37,26 @@ def pattern(symbol):
     key = symbol.lower()
     if key in LETTERS:
         return LETTERS[key]
+    if key in DIGITS:
+        return LETTERS[DIGITS[key]]
     raise ValueError("unsupported braille symbol: " + repr(symbol))
 
 
 def encode_cells(text):
     cells = []
+    in_number = False
     for ch in text:
         if ch.isspace():
             cells.append("")
+            in_number = False
+        elif ch.isdigit():
+            if not in_number:
+                cells.append(NUMBER_SIGN)
+            cells.append(pattern(ch))
+            in_number = True
         else:
             cells.append(pattern(ch))
+            in_number = False
     if not cells:
         raise ValueError("text must contain at least one symbol")
     return cells
