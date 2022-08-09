@@ -15,3 +15,6 @@
 ## v0.9.0 — 2022-07-04
 - clarify braille: teach encoder digits and the number sign implementation notes in DEVLOG
 
+## v0.11.0 — 2022-08-09
+- refine braille: add shell diagnostics to the mesh library implementation notes in DEVLOG
+
