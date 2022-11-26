@@ -71,7 +71,42 @@ class Mesh:
         zs = [p[2] for tri in self.triangles for p in tri]
         return ((min(xs), min(ys), min(zs)), (max(xs), max(ys), max(zs)))
 
+    def signed_volume(self):
+        total = 0.0
+        for a, b, c in self.triangles:
+            total += (
+                a[0] * (b[1] * c[2] - b[2] * c[1])
+                - a[1] * (b[0] * c[2] - b[2] * c[0])
+                + a[2] * (b[0] * c[1] - b[1] * c[0])
+            ) / 6.0
+        return total
+
+    def edge_report(self, digits=6):
+        directions = {}
+        edges = {}
+        for triangle in self.triangles:
+            keys = [tuple(round(v, digits) for v in point) for point in triangle]
+            for a, b in ((keys[0], keys[1]), (keys[1], keys[2]), (keys[2], keys[0])):
+                if a == b:
+                    continue
+                low, high = (a, b) if a < b else (b, a)
+                edges[(low, high)] = edges.get((low, high), 0) + 1
+                directions[(a, b)] = directions.get((a, b), 0) + 1
+        boundary = sum(1 for count in edges.values() if count == 1)
+        nonmanifold = sum(1 for count in edges.values() if count > 2)
+        conflicts = 0
+        for (low, high), count in edges.items():
+            if count == 2 and (directions.get((low, high), 0) != 1 or directions.get((high, low), 0) != 1):
+                conflicts += 1
+        return {
+            "edges": len(edges), "boundary_edges": boundary, "nonmanifold_edges": nonmanifold,
+            "orientation_conflicts": conflicts,
+            "closed": boundary == 0 and nonmanifold == 0 and conflicts == 0,
+        }
+
     def to_binary_stl(self, name="BrailleTile Studio"):
+        if not self.triangles:
+            raise MeshError("cannot write an empty mesh")
         header = name.encode("ascii", "replace")[:80].ljust(80, b"\0")
         out = bytearray(header + struct.pack("<I", len(self.triangles)))
         for a, b, c in self.triangles:
@@ -79,6 +114,8 @@ class Mesh:
             out += struct.pack("<12fH", *n, *a, *b, *c, 0)
         return bytes(out)
 
-    def save_stl(self, path):
+    def save_stl(self, path, name="BrailleTile Studio"):
+        if not self.triangles:
+            raise MeshError("cannot write an empty mesh")
         with open(path, "wb") as fh:
-            fh.write(self.to_binary_stl())
+            fh.write(self.to_binary_stl(name))
