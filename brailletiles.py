@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
-"""BrailleTile Studio: tile layout, STL mesh, OpenSCAD and Tinkercad build sheet."""
+"""BrailleTile Studio: printable braille tiles, OpenSCAD, summaries and Tinkercad steps."""
 import argparse
+import json
+import math
 from dataclasses import replace
 from pathlib import Path
 
@@ -17,6 +19,36 @@ def layout(text, metrics=None):
         dots.extend(positions[dot] for dot in cell)
     width = len(cells) * metrics.width_mm + (len(cells) - 1) * metrics.gap_mm
     return cells, dots, width
+
+
+def check_layout(text, metrics=None):
+    metrics = metrics or CellMetrics()
+    cells = encode_cells(text)
+    issues = []
+    positive = (
+        ("width", metrics.width_mm), ("height", metrics.height_mm), ("base", metrics.base_mm),
+        ("pitch", metrics.pitch_mm), ("dot diameter", metrics.dot_diameter_mm),
+        ("dot height", metrics.dot_height_mm),
+    )
+    for label, value in positive:
+        if not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
+            issues.append(label + " must be a positive finite number")
+    if not isinstance(metrics.gap_mm, (int, float)) or not math.isfinite(metrics.gap_mm) or metrics.gap_mm < 0:
+        issues.append("gap must be a non-negative finite number")
+    if issues:
+        return issues
+    if metrics.dot_diameter_mm >= metrics.pitch_mm:
+        issues.append("dot diameter must be smaller than dot pitch")
+    if isinstance(metrics.segments, bool) or not isinstance(metrics.segments, int) or not 8 <= metrics.segments <= 128:
+        issues.append("segments must be an integer from 8 to 128")
+    width = len(cells) * metrics.width_mm + (len(cells) - 1) * metrics.gap_mm
+    radius = metrics.dot_diameter_mm / 2.0
+    for index, cell in enumerate(cells):
+        for dot in cell:
+            x, y = metrics.dot_positions(index)[dot]
+            if not (radius <= x <= width - radius and radius <= y <= metrics.height_mm - radius):
+                issues.append(f"dot {dot} in cell {index + 1} falls outside the tile")
+    return issues
 
 
 def build_mesh(text, metrics=None):
@@ -66,6 +98,22 @@ def tinkercad_steps(text, metrics=None):
     ])
 
 
+def summarize(text, metrics=None, mesh=None):
+    metrics = metrics or CellMetrics()
+    cells, dots, width = layout(text, metrics)
+    mesh = mesh or build_mesh(text, metrics)
+    low, high = mesh.bounds()
+    report = mesh.edge_report()
+    return {
+        "text": text, "cell_patterns": cells, "cells": len(cells), "dots": len(dots),
+        "tile_mm": [round(width, 3), round(metrics.height_mm, 3), round(metrics.base_mm + metrics.dot_height_mm, 3)],
+        "triangles": len(mesh.triangles),
+        "volume_cm3": round(mesh.signed_volume() / 1000.0, 3),
+        "bounds_mm": [[round(v, 3) for v in low], [round(v, 3) for v in high]],
+        "closed_shell": report["closed"], "edge_report": report,
+    }
+
+
 def metrics_from_args(args):
     return replace(
         CellMetrics(), base_mm=args.base, dot_height_mm=args.dot_height,
@@ -79,6 +127,7 @@ def main(argv=None):
     parser.add_argument("--out", help="write a binary STL file")
     parser.add_argument("--scad", help="write an OpenSCAD file")
     parser.add_argument("--notes", action="store_true", help="print Tinkercad build steps")
+    parser.add_argument("--json", action="store_true", help="print a machine-readable summary")
     parser.add_argument("--base", type=float, default=2.4)
     parser.add_argument("--dot-height", type=float, default=0.8)
     parser.add_argument("--dot-diameter", type=float, default=1.5)
@@ -87,19 +136,26 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         metrics = metrics_from_args(args)
+        issues = check_layout(args.text, metrics)
+        if issues:
+            raise ValueError("; ".join(issues))
+        mesh = build_mesh(args.text, metrics)
         if args.scad:
             write_scad(args.text, args.scad, metrics)
         if args.out:
-            build_mesh(args.text, metrics).save_stl(args.out)
+            mesh.save_stl(args.out)
+        stats = summarize(args.text, metrics, mesh)
     except (ValueError, OSError) as exc:
         parser.error(str(exc))
     if args.notes:
         print(tinkercad_steps(args.text, metrics))
-    if not args.out and not args.scad and not args.notes:
-        _cells, dots, width = layout(args.text, metrics)
-        print(f"{args.text!r}: {len(dots)} dots, tile width {width:.1f} mm")
+    if args.json:
+        print(json.dumps(stats, indent=2))
+    elif not args.notes and not args.out and not args.scad:
+        print(f"{args.text!r}: {stats['dots']} dot(s), tile width {stats['tile_mm'][0]:.1f} mm")
     elif not args.notes:
         print(f"Wrote {args.out or ''}{' ' if args.out and args.scad else ''}{args.scad or ''}".strip())
+    return 0
 
 
 if __name__ == "__main__":
