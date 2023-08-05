@@ -21,3 +21,6 @@
 ## v0.12.0 — 2022-08-24
 - clarify braille: add shell diagnostics to the mesh library implementation notes in DEVLOG
 
+## v0.15.0 — 2023-08-05
+- summarize braille: add classroom notes and Tinkercad reference sheet implementation notes in DEVLOG
+
