@@ -27,3 +27,6 @@
 ## v0.16.0 — 2023-08-14
 - document braille: add classroom notes and Tinkercad reference sheet implementation notes in DEVLOG
 
+## v0.18.0 — 2025-04-13
+- summarize braille: add tests for encoding and closed tile shells implementation notes in DEVLOG
+
