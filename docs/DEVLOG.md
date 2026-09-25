@@ -30,3 +30,6 @@
 ## v0.18.0 — 2025-04-13
 - summarize braille: add tests for encoding and closed tile shells implementation notes in DEVLOG
 
+## v0.20.0 — 2026-09-25
+- review braille: fix punctuation signs and mixed digit runs implementation notes in DEVLOG
+
