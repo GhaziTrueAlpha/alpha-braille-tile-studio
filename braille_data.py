@@ -9,6 +9,7 @@ LETTERS = {
     "y": "13456", "z": "1356",
 }
 DIGITS = {"1": "a", "2": "b", "3": "c", "4": "d", "5": "e", "6": "f", "7": "g", "8": "h", "9": "i", "0": "j"}
+PUNCTUATION = {",": "2", ";": "23", ":": "25", ".": "256", "!": "235", "?": "236", "-": "36", "/": "34", "'": "3"}
 NUMBER_SIGN = "3456"
 
 
@@ -39,6 +40,8 @@ def pattern(symbol):
         return LETTERS[key]
     if key in DIGITS:
         return LETTERS[DIGITS[key]]
+    if key in PUNCTUATION:
+        return PUNCTUATION[key]
     raise ValueError("unsupported braille symbol: " + repr(symbol))
 
 
