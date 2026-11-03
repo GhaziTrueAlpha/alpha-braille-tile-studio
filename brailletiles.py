@@ -134,6 +134,10 @@ def main(argv=None):
     parser.add_argument("--gap", type=float, default=4.0)
     parser.add_argument("--segments", type=int, default=24)
     args = parser.parse_args(argv)
+    if args.json and args.notes:
+        parser.error("--json and --notes cannot be combined")
+    if args.out and args.scad and Path(args.out).resolve() == Path(args.scad).resolve():
+        parser.error("--out and --scad must be different files")
     try:
         metrics = metrics_from_args(args)
         issues = check_layout(args.text, metrics)
@@ -143,7 +147,7 @@ def main(argv=None):
         if args.scad:
             write_scad(args.text, args.scad, metrics)
         if args.out:
-            mesh.save_stl(args.out)
+            mesh.save_stl(args.out, name="BrailleTile " + args.text[:40])
         stats = summarize(args.text, metrics, mesh)
     except (ValueError, OSError) as exc:
         parser.error(str(exc))
@@ -151,10 +155,12 @@ def main(argv=None):
         print(tinkercad_steps(args.text, metrics))
     if args.json:
         print(json.dumps(stats, indent=2))
-    elif not args.notes and not args.out and not args.scad:
-        print(f"{args.text!r}: {stats['dots']} dot(s), tile width {stats['tile_mm'][0]:.1f} mm")
     elif not args.notes:
-        print(f"Wrote {args.out or ''}{' ' if args.out and args.scad else ''}{args.scad or ''}".strip())
+        if args.out or args.scad:
+            written = [label + " " + path for label, path in (("STL", args.out), ("OpenSCAD", args.scad)) if path]
+            print(f"{stats['cells']} cell(s), {stats['dots']} dot(s); wrote " + ", ".join(written))
+        else:
+            print(f"{args.text!r}: {stats['dots']} dot(s), tile width {stats['tile_mm'][0]:.1f} mm")
     return 0
 
 
